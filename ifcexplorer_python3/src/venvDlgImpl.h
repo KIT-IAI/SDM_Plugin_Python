@@ -1,13 +1,13 @@
 #pragma once
 
 #include <filesystem>
-
 #include <wx/wxprec.h>
 #ifndef WX_PRECOMP
   #include <wx/wx.h>
 #endif
 
 #include "venvDlg.h"
+#include "PythonPluginManifest.hpp"
 
 ///////////////////////////////////////////////////////////////////////////
 
@@ -26,11 +26,16 @@ class venvDlgImpl : public venvDlg
     venvDlgImpl(wxWindow* parent, wxWindowID id = wxID_ANY, const wxString& title = wxEmptyString, const wxPoint& pos = wxDefaultPosition, const wxSize& size = wxSize(390, 977), long style = wxDEFAULT_DIALOG_STYLE);
     ~venvDlgImpl();
 
+  public:
+    void setRegisterManifestCallback(RegisterManifestCallback callback) { m_registerManifestCallback = std::move(callback); }
+    void setRemoveManifestCallback(RemoveManifestCallback callback) { m_removeManifestCallback = std::move(callback); }
+
   private:
     virtual void OnDitributionFolderChanged(wxFileDirPickerEvent& event);
     virtual void OnPluginNameText(wxCommandEvent& event);
     virtual void OnCreateProject(wxCommandEvent& event);
     virtual void OnPluginFolderChanged(wxFileDirPickerEvent& event);
+    virtual void OnPluginChanged(wxCommandEvent& event);
     virtual void OnCreateVenv(wxCommandEvent& event);
     virtual void OnInstallRequirements(wxCommandEvent& event);
     virtual void OnCreateRequirements(wxCommandEvent& event);
@@ -42,6 +47,8 @@ class venvDlgImpl : public venvDlg
 
     bool execute(const std::string& command, wxTextCtrl* = nullptr);
     bool findDefaultDistribution();
+    void fillPluginChoice();
+    bool checkPlugin(const std::filesystem::path& pluginPath);
     bool checkDistribution(const std::filesystem::path& distribPath);
     bool createProject(const std::filesystem::path& pluginPath);
     bool createVenv(const std::filesystem::path& pluginPath, const std::filesystem::path& distribPath);
@@ -51,4 +58,8 @@ class venvDlgImpl : public venvDlg
     bool validPluginZip(const std::filesystem::path& zipPath, bool& hasRequirements);
     bool installPlugin(const std::filesystem::path& zipPath);
     bool createPluginZip(const std::filesystem::path& sourceDir, const std::filesystem::path& zipPath);
+
+  private:
+    RegisterManifestCallback m_registerManifestCallback;
+    RemoveManifestCallback m_removeManifestCallback;
 };

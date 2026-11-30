@@ -28,6 +28,7 @@ venvDlgImpl::venvDlgImpl(wxWindow* parent, wxWindowID id, const wxString& title,
   SetDoubleBuffered(true);
 
   findDefaultDistribution();
+  fillPluginChoice();
 
   wxSize minSize = this->GetBestSize();
   this->SetSize(minSize);
@@ -43,15 +44,14 @@ void venvDlgImpl::OnDitributionFolderChanged(wxFileDirPickerEvent& event)
 
   if (checkDistribution(distribPath))
   {
-    m_textCtrlLog->SetValue(L"Python distribution available\n");
+    m_textCtrlLog->SetValue(L"Successfully checked Python distribution\n");
   }
   else
   {
-    m_textCtrlLog->SetValue(L"Missing Python distribution\n");
+    m_textCtrlLog->SetValue(L"Failed to check Python distribution\n");
   }
 
-  TransferDataToWindow();
-  Update();
+  m_textCtrlLog->Update();
 }
 
 void venvDlgImpl::OnPluginNameText(wxCommandEvent& event)
@@ -92,6 +92,8 @@ void venvDlgImpl::OnPluginNameText(wxCommandEvent& event)
 
 void venvDlgImpl::OnCreateProject(wxCommandEvent& event)
 {
+  wxBusyCursor waitCursor;
+
   auto executableDir = stdutils::findExecutableFileName().parent_path();
 
   std::string pluginName(m_textCtrlPluginName->GetValue().ToStdString());
@@ -99,62 +101,54 @@ void venvDlgImpl::OnCreateProject(wxCommandEvent& event)
 
   if (createProject(pluginPath))
   {
-    m_textCtrlLog->SetValue(L"New plugin created: " + pluginName + L"\n");
-
-    TransferDataToWindow();
-    Update();
+    m_textCtrlLog->SetValue(L"New Python plugin project created: " + pluginName + L"\n");
+    m_textCtrlLog->Update();
 
     std::filesystem::path distribPath(m_dirPickerDistribution->GetPath().ToStdString());
 
-    m_textCtrlLog->AppendText(L"Please wait, creating venv ...\n");
-
-    TransferDataToWindow();
-    Update();
+    m_textCtrlLog->AppendText(L"Creating virtual environment ...\n");
+    m_textCtrlLog->Update();
 
     if (createVenv(pluginPath, distribPath))
     {
-      m_textCtrlLog->AppendText(L"Virtual environment created: " + pluginName + L"\n");
+      m_textCtrlLog->AppendText(L"Virtual environment successfully created: " + pluginName + L"\n");
     }
 
-    TransferDataToWindow();
-    Update();
+    m_textCtrlLog->Update();
+
+    PythonPluginManifest manifest = loadManifest(pluginPath);
+
+    if (m_registerManifestCallback)
+    {
+      m_registerManifestCallback(manifest);
+    }
+
+    fillPluginChoice();
   }
 }
 
 void venvDlgImpl::OnPluginFolderChanged(wxFileDirPickerEvent& event)
 {
-  if (!m_dirPickerPlugin->GetPath().empty())
-  {
-    m_buttonCreateVenv->Enable(true);
+  std::filesystem::path pluginPath = m_dirPickerPlugin->GetPath().ToStdString();
+  m_pluginChoice->SetSelection(wxNOT_FOUND);
+  m_pluginChoice->SetStringSelection(pluginPath.filename().string());
 
-    const auto pluginPath = std::filesystem::path(m_dirPickerPlugin->GetPath().ToStdString());
+  checkPlugin(pluginPath);
+}
 
-    if (std::filesystem::exists(pluginPath / "venv" / "pyvenv.cfg"))
-    {
-      if (std::filesystem::exists(pluginPath / "requirments.txt"))
-      {
-        m_buttonInstallRequirements->Enable(true);
-      }
+void venvDlgImpl::OnPluginChanged(wxCommandEvent& event)
+{
+  const std::string selectedPlugin = m_pluginChoice->GetStringSelection().ToStdString();
+  fs::path pluginPath = stdutils::findExecutableFileName().parent_path() / "plugins" / selectedPlugin;
+  m_dirPickerPlugin->SetPath(pluginPath.string());
 
-      m_buttonCreateRequirements->Enable(true);
-      m_buttonInstallPackage->Enable(true);
-      m_buttonCreateZip->Enable(true);
-      m_buttonDeletePlugin->Enable(true);
-    }
-  }
-  else
-  {
-    m_buttonCreateVenv->Enable(false);
-    m_buttonInstallRequirements->Enable(false);
-    m_buttonCreateRequirements->Enable(false);
-    m_buttonInstallPackage->Enable(false);
-    m_buttonCreateZip->Enable(false);
-    m_buttonDeletePlugin->Enable(false);
-  }
+  checkPlugin(pluginPath);
 }
 
 void venvDlgImpl::OnCreateVenv(wxCommandEvent& event)
 {
+  wxBusyCursor waitCursor;
+
   std::filesystem::path distribPath(m_dirPickerDistribution->GetPath().ToStdString());
   std::filesystem::path pluginPath(m_dirPickerPlugin->GetPath().ToStdString());
   std::string pluginName = pluginPath.filename().string();
@@ -166,14 +160,13 @@ void venvDlgImpl::OnCreateVenv(wxCommandEvent& event)
 
   if (checkDistribution(distribPath))
   {
-    m_textCtrlLog->SetValue(L"Please wait, creating venv ...\n");
-
-    TransferDataToWindow();
-    Update();
+    m_textCtrlLog->SetValue(L"Creating virtual environment ...\n");
+    m_textCtrlLog->Update();
 
     if (createVenv(pluginPath, distribPath))
     {
-      m_textCtrlLog->AppendText(L"Virtual environment created: " + pluginName + L"\n");
+      m_textCtrlLog->AppendText(L"Virtual environment successfully created: " + pluginName + L"\n");
+      m_textCtrlLog->Update();
 
       if (std::filesystem::exists(pluginPath / "requirments.txt"))
       {
@@ -187,69 +180,68 @@ void venvDlgImpl::OnCreateVenv(wxCommandEvent& event)
     }
     else
     {
-      m_textCtrlLog->AppendText(L"Creation failed\n");
+      m_textCtrlLog->AppendText(L"Failed to create virtual environment\n");
     }
   }
   else
   {
-    m_textCtrlLog->AppendText(L"Distribution check failed\n");
+    m_textCtrlLog->AppendText(L"Failed to check Python distribution\n");
   }
 
-  TransferDataToWindow();
-  Update();
+  m_textCtrlLog->Update();
 }
 
 void venvDlgImpl::OnInstallRequirements(wxCommandEvent& event)
 {
+  wxBusyCursor waitCursor;
+
   std::filesystem::path pluginPath(m_dirPickerPlugin->GetPath().ToStdString());
   std::string pluginName = pluginPath.filename().string();
 
-  m_textCtrlLog->SetValue(L"Please wait, installing requirements.txt ...\n");
-
-  TransferDataToWindow();
-  Update();
+  m_textCtrlLog->SetValue(L"Installing requirements ...\n");
+  m_textCtrlLog->Update();
 
   if (installRequirements(pluginPath))
   {
-    m_textCtrlLog->AppendText(L"requirements.txt installed\n");
+    m_textCtrlLog->AppendText(L"Requirements successfully installed\n");
   }
   else
   {
-    m_textCtrlLog->AppendText(L"Installation failed\n");
+    m_textCtrlLog->AppendText(L"Failed to install requirements\n");
   }
 
-  TransferDataToWindow();
-  Update();
+  m_textCtrlLog->Update();
 }
 
 void venvDlgImpl::OnCreateRequirements(wxCommandEvent& event)
 {
+  wxBusyCursor waitCursor;
+
   std::filesystem::path pluginPath(m_dirPickerPlugin->GetPath().ToStdString());
   std::string pluginName = pluginPath.filename().string();
 
-  m_textCtrlLog->SetValue(L"Please wait, creating requirements.txt ...\n");
-
-  TransferDataToWindow();
-  Update();
+  m_textCtrlLog->SetValue(L"Creating requirements ...\n");
+  m_textCtrlLog->Update();
 
   if (createRequirements(pluginPath))
   {
-    m_textCtrlLog->AppendText(L"requirements.txt created\n");
+    m_textCtrlLog->AppendText(L"Requirements successfully created\n");
   }
   else
   {
-    m_textCtrlLog->AppendText(L"Creation failed\n");
+    m_textCtrlLog->AppendText(L"Failed to create requirements\n");
   }
 
-  TransferDataToWindow();
-  Update();
+  m_textCtrlLog->Update();
 }
 
 void venvDlgImpl::OnInstallPackage(wxCommandEvent& event)
 {
+  wxBusyCursor waitCursor;
+
   if (m_textPackage->GetValue().empty())
   {
-    wxMessageBox("Please enter a Python package", "Message", wxOK | wxICON_INFORMATION, this);
+    wxMessageBox("Please enter Python package name", "Message", wxOK | wxICON_INFORMATION, this);
 
     return;
   }
@@ -257,74 +249,84 @@ void venvDlgImpl::OnInstallPackage(wxCommandEvent& event)
   std::filesystem::path pluginPath(m_dirPickerPlugin->GetPath().ToStdString());
   std::string pluginName = pluginPath.filename().string();
 
-  m_textCtrlLog->SetValue(L"Please wait, installing package " + m_textPackage->GetValue() + L" ...\n");
-
-  TransferDataToWindow();
-  Update();
+  m_textCtrlLog->SetValue(L"Installing Python package " + m_textPackage->GetValue() + L" ...\n");
+  m_textCtrlLog->Update();
 
   if (installPackage(pluginPath, m_textPackage->GetValue().ToStdWstring()))
   {
-    m_textCtrlLog->AppendText(L"Package installed: " + m_textPackage->GetValue() + L"\n");
+    m_textCtrlLog->AppendText(L"Python package successfully installed\n");
   }
   else
   {
-    m_textCtrlLog->AppendText(L"Installation failed\n");
+    m_textCtrlLog->AppendText(L"Failed to install Python package\n");
   }
 
-  TransferDataToWindow();
-  Update();
+  m_textCtrlLog->Update();
 }
 
 
 void venvDlgImpl::OnDeletePlugin(wxCommandEvent& event)
 {
-  int state = wxMessageBox("Delete plugin?", "Message", wxYES_NO | wxICON_INFORMATION, this);
+  wxBusyCursor waitCursor;
 
-  if (state == wxYES)
+  int state = wxMessageBox("Delete Python plugin?", "Message", wxYES_NO | wxICON_INFORMATION, this);
+
+  if (state != wxYES)
   {
-    std::filesystem::path pluginPath(m_dirPickerPlugin->GetPath().ToStdString());
-    std::string pluginName = pluginPath.filename().string();
-
-    m_textCtrlLog->SetValue(L"Please wait, deleting plugin ...\n");
-    TransferDataToWindow();
-    Update();
-
-    if (std::filesystem::exists(pluginPath))
-    {
-      std::filesystem::remove_all(pluginPath);
-      m_textCtrlLog->AppendText(L"Plugin deleted: " + pluginName + L"\n");
-    }
-    else
-    {
-      m_textCtrlLog->AppendText(L"Plugin not found\n");
-    }
-
-    TransferDataToWindow();
-    Update();
+    return;
   }
+
+  std::filesystem::path pluginPath(m_dirPickerPlugin->GetPath().ToStdString());
+  std::string pluginName = pluginPath.filename().string();
+
+  m_textCtrlLog->SetValue(L"Deleting Python plugin ...\n");
+  m_textCtrlLog->Update();
+
+  if (std::filesystem::exists(pluginPath))
+  {
+    std::error_code ec;
+    std::filesystem::remove_all(pluginPath, ec);
+
+    if (ec && m_removeManifestCallback && m_removeManifestCallback(pluginName))
+    {
+      m_textCtrlLog->AppendText(L"Python plugin successfully deleted: " + pluginName + L"\n");
+
+      m_buttonCreateVenv->Enable(false);
+      m_buttonInstallRequirements->Enable(false);
+      m_buttonCreateRequirements->Enable(false);
+      m_buttonInstallPackage->Enable(false);
+      m_buttonCreateZip->Enable(false);
+      m_buttonDeletePlugin->Enable(false);
+    }
+  }
+  else
+  {
+    m_textCtrlLog->AppendText(L"Failed to delete Python plugin\n");
+  }
+
+  m_textCtrlLog->Update();
 }
 
 void venvDlgImpl::OnCreateZip(wxCommandEvent& event)
 {
+  wxBusyCursor waitCursor;
+
   std::filesystem::path pluginPath(m_dirPickerPlugin->GetPath().ToStdString());
   std::filesystem::path zipPath = pluginPath / (pluginPath.filename().string() + ".zip");
 
-  m_textCtrlLog->SetValue(L"Please wait, creating zip file ...\n");
-
-  TransferDataToWindow();
-  Update();
+  m_textCtrlLog->SetValue(L"Creating zip file ...\n");
+  m_textCtrlLog->Update();
 
   if (createPluginZip(pluginPath, zipPath))
   {
-    m_textCtrlLog->AppendText(L"Zip file created: " + zipPath.wstring() + L"\n");
+    m_textCtrlLog->AppendText(L"Zip file successfully created: " + zipPath.wstring() + L"\n");
   }
   else
   {
-    m_textCtrlLog->AppendText(L"Creation failed\n");
+    m_textCtrlLog->AppendText(L"Failed to create zip file\n");
   }
 
-  TransferDataToWindow();
-  Update();
+  m_textCtrlLog->Update();
 }
 
 void venvDlgImpl::OnZipFileChanged(wxFileDirPickerEvent& event)
@@ -358,13 +360,17 @@ void venvDlgImpl::OnZipFileChanged(wxFileDirPickerEvent& event)
 
 void venvDlgImpl::OnInstallPlugin(wxCommandEvent& event)
 {
+  wxBusyCursor waitCursor;
+
   std::filesystem::path zipPath(m_filePickerPythonArchive->GetPath().ToStdString());
 
-  m_textCtrlLog->SetValue(L"Installing plugin ...\n");
+  m_textCtrlLog->SetValue(L"Installing Python plugin ...\n");
+  m_textCtrlLog->Update();
 
   if (installPlugin(zipPath))
   {
-    m_textCtrlLog->AppendText(L"Plugin successfully installed: " + zipPath.stem().string() + L"\n");
+    m_textCtrlLog->AppendText(L"Python plugin successfully installed: " + zipPath.stem().string() + L"\n");
+    m_textCtrlLog->Update();
 
     if (m_checkBoxCreateVenv->GetValue())
     {
@@ -372,10 +378,8 @@ void venvDlgImpl::OnInstallPlugin(wxCommandEvent& event)
 
       if (checkDistribution(distribPath))
       {
-        m_textCtrlLog->AppendText(L"Please wait, creating venv ...\n");
-
-        TransferDataToWindow();
-        Update();
+        m_textCtrlLog->AppendText(L"Creating virtual environment ...\n");
+        m_textCtrlLog->Update();
 
         auto executableDir = stdutils::findExecutableFileName().parent_path();
 
@@ -384,39 +388,46 @@ void venvDlgImpl::OnInstallPlugin(wxCommandEvent& event)
 
         if (createVenv(pluginPath, distribPath))
         {
-          m_textCtrlLog->AppendText(L"Virtual environment created: " + pluginName + L"\n");
-
-          TransferDataToWindow();
-          Update();
+          m_textCtrlLog->AppendText(L"Virtual environment successfully created: " + pluginName + L"\n");
+          m_textCtrlLog->Update();
 
           if (m_checkBoxInstallRequirements->GetValue())
           {
-            m_textCtrlLog->AppendText(L"Installing requirements.txt ...\n");
+            m_textCtrlLog->AppendText(L"Installing requirements ...\n");
+            m_textCtrlLog->Update();
 
             if (installRequirements(pluginPath))
             {
-              m_textCtrlLog->AppendText(L"requirements.txt installed\n");
+              m_textCtrlLog->AppendText(L"Requirements successfully installed\n");
             }
             else
             {
-              m_textCtrlLog->AppendText(L"Installation failed\n");
+              m_textCtrlLog->AppendText(L"Failed to install requirements\n");
             }
+
+            m_textCtrlLog->Update();
+          }
+
+          PythonPluginManifest manifest = loadManifest(pluginPath);
+
+          if (m_registerManifestCallback)
+          {
+            m_registerManifestCallback(manifest);
           }
         }
         else
         {
-          m_textCtrlLog->AppendText(L"Creation failed\n");
+          m_textCtrlLog->AppendText(L"Failed to create virtual environment\n");
         }
       }
     }
   }
   else
   {
-    m_textCtrlLog->AppendText(L"Plugin installation failed\n");
+    m_textCtrlLog->AppendText(L"Failed to install Python plugin\n");
   }
 
-  TransferDataToWindow();
-  Update();
+  m_textCtrlLog->Update();
 }
 
 bool venvDlgImpl::execute(const std::string& command, wxTextCtrl* pTextCtrl)
@@ -465,6 +476,7 @@ bool venvDlgImpl::findDefaultDistribution()
     if (checkDistribution(distribPath))
     {
       m_textCtrlLog->AppendText(L"Default Python distribution available\n");
+      m_textCtrlLog->Update();
 
       const auto pythonExe = distribPath / "python.exe";
 
@@ -478,13 +490,68 @@ bool venvDlgImpl::findDefaultDistribution()
 
   if (!found)
   {
-    m_textCtrlLog->AppendText(L"Default Python distribution not found!\n");
+    m_textCtrlLog->AppendText(L"Failed to find default Python distribution\n");
   }
 
-  TransferDataToWindow();
-  Update();
+  m_textCtrlLog->Update();
 
   return found;
+}
+
+void venvDlgImpl::fillPluginChoice()
+{
+  m_pluginChoice->Clear();
+
+  fs::path targetPath = stdutils::findExecutableFileName().parent_path() / "plugins";
+
+  for (const auto& entry : fs::directory_iterator(targetPath))
+  {
+    if (!entry.is_directory())
+      continue;
+
+    const auto manifestPath = entry.path() / "python_plugin.manifest";
+
+    if (fs::exists(manifestPath))
+    {
+      m_pluginChoice->Append(entry.path().filename().string());
+    }
+  }
+}
+
+bool venvDlgImpl::checkPlugin(const std::filesystem::path& pluginPath)
+{
+  if (!pluginPath.empty())
+  {
+    m_buttonCreateVenv->Enable(true);
+
+    const auto pluginPath = std::filesystem::path(m_dirPickerPlugin->GetPath().ToStdString());
+
+    if (std::filesystem::exists(pluginPath / "venv" / "pyvenv.cfg"))
+    {
+      if (std::filesystem::exists(pluginPath / "requirments.txt"))
+      {
+        m_buttonInstallRequirements->Enable(true);
+      }
+
+      m_buttonCreateRequirements->Enable(true);
+      m_buttonInstallPackage->Enable(true);
+      m_buttonCreateZip->Enable(true);
+      m_buttonDeletePlugin->Enable(true);
+    }
+
+    return true;
+  }
+  else
+  {
+    m_buttonCreateVenv->Enable(false);
+    m_buttonInstallRequirements->Enable(false);
+    m_buttonCreateRequirements->Enable(false);
+    m_buttonInstallPackage->Enable(false);
+    m_buttonCreateZip->Enable(false);
+    m_buttonDeletePlugin->Enable(false);
+  }
+
+  return false;
 }
 
 bool venvDlgImpl::checkDistribution(const std::filesystem::path& distribPath)

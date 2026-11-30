@@ -114,6 +114,15 @@ venvDlg::venvDlg( wxWindow* parent, wxWindowID id, const wxString& title, const 
 	m_dirPickerPlugin = new wxDirPickerCtrl( m_collapsiblePane2->GetPane(), wxID_ANY, wxEmptyString, _("Select a folder"), wxDefaultPosition, wxDefaultSize, wxDIRP_DEFAULT_STYLE );
 	fgSizer2->Add( m_dirPickerPlugin, 0, wxALL|wxEXPAND, 5 );
 
+	m_staticText8 = new wxStaticText( m_collapsiblePane2->GetPane(), wxID_ANY, _("Plugin name"), wxDefaultPosition, wxDefaultSize, 0 );
+	m_staticText8->Wrap( -1 );
+	fgSizer2->Add( m_staticText8, 0, wxALL, 5 );
+
+	wxArrayString m_pluginChoiceChoices;
+	m_pluginChoice = new wxChoice( m_collapsiblePane2->GetPane(), wxID_ANY, wxDefaultPosition, wxDefaultSize, m_pluginChoiceChoices, 0 );
+	m_pluginChoice->SetSelection( 0 );
+	fgSizer2->Add( m_pluginChoice, 1, wxALL|wxEXPAND, 5 );
+
 	m_buttonCreateVenv = new wxButton( m_collapsiblePane2->GetPane(), wxID_ANY, _("Create venv"), wxDefaultPosition, wxDefaultSize, 0 );
 	m_buttonCreateVenv->Enable( false );
 
@@ -178,6 +187,7 @@ venvDlg::venvDlg( wxWindow* parent, wxWindowID id, const wxString& title, const 
 
 	wxFlexGridSizer* fgSizer4;
 	fgSizer4 = new wxFlexGridSizer( 0, 2, 0, 0 );
+	fgSizer4->AddGrowableCol( 1 );
 	fgSizer4->SetFlexibleDirection( wxBOTH );
 	fgSizer4->SetNonFlexibleGrowMode( wxFLEX_GROWMODE_SPECIFIED );
 
@@ -221,7 +231,7 @@ venvDlg::venvDlg( wxWindow* parent, wxWindowID id, const wxString& title, const 
 	m_collapsiblePane3->GetPane()->SetSizer( fgSizer4 );
 	m_collapsiblePane3->GetPane()->Layout();
 	fgSizer4->Fit( m_collapsiblePane3->GetPane() );
-	bSizer1->Add( m_collapsiblePane3, 1, wxEXPAND | wxALL, 5 );
+	bSizer1->Add( m_collapsiblePane3, 0, wxALL|wxEXPAND, 5 );
 
 	m_staticline4 = new wxStaticLine( this, wxID_ANY, wxDefaultPosition, wxDefaultSize, wxLI_HORIZONTAL );
 	bSizer1->Add( m_staticline4, 0, wxEXPAND | wxALL, 5 );
@@ -240,6 +250,7 @@ venvDlg::venvDlg( wxWindow* parent, wxWindowID id, const wxString& title, const 
 	m_textCtrlPluginName->Connect( wxEVT_COMMAND_TEXT_UPDATED, wxCommandEventHandler( venvDlg::OnPluginNameText ), NULL, this );
 	m_buttonCreatePlugin->Connect( wxEVT_COMMAND_BUTTON_CLICKED, wxCommandEventHandler( venvDlg::OnCreateProject ), NULL, this );
 	m_dirPickerPlugin->Connect( wxEVT_COMMAND_DIRPICKER_CHANGED, wxFileDirPickerEventHandler( venvDlg::OnPluginFolderChanged ), NULL, this );
+	m_pluginChoice->Connect( wxEVT_COMMAND_CHOICE_SELECTED, wxCommandEventHandler( venvDlg::OnPluginChanged ), NULL, this );
 	m_buttonCreateVenv->Connect( wxEVT_COMMAND_BUTTON_CLICKED, wxCommandEventHandler( venvDlg::OnCreateVenv ), NULL, this );
 	m_buttonInstallRequirements->Connect( wxEVT_COMMAND_BUTTON_CLICKED, wxCommandEventHandler( venvDlg::OnInstallRequirements ), NULL, this );
 	m_buttonCreateRequirements->Connect( wxEVT_COMMAND_BUTTON_CLICKED, wxCommandEventHandler( venvDlg::OnCreateRequirements ), NULL, this );

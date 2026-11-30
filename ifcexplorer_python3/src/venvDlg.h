@@ -25,6 +25,7 @@
 #include <wx/image.h>
 #include <wx/icon.h>
 #include <wx/collpane.h>
+#include <wx/choice.h>
 #include <wx/checkbox.h>
 #include <wx/dialog.h>
 
@@ -57,6 +58,8 @@ class venvDlg : public wxDialog
 		wxCollapsiblePane* m_collapsiblePane2;
 		wxStaticText* m_staticText6;
 		wxDirPickerCtrl* m_dirPickerPlugin;
+		wxStaticText* m_staticText8;
+		wxChoice* m_pluginChoice;
 		wxButton* m_buttonCreateVenv;
 		wxButton* m_buttonInstallRequirements;
 		wxButton* m_buttonCreateRequirements;
@@ -80,6 +83,7 @@ class venvDlg : public wxDialog
 		virtual void OnPluginNameText( wxCommandEvent& event ) { event.Skip(); }
 		virtual void OnCreateProject( wxCommandEvent& event ) { event.Skip(); }
 		virtual void OnPluginFolderChanged( wxFileDirPickerEvent& event ) { event.Skip(); }
+		virtual void OnPluginChanged( wxCommandEvent& event ) { event.Skip(); }
 		virtual void OnCreateVenv( wxCommandEvent& event ) { event.Skip(); }
 		virtual void OnInstallRequirements( wxCommandEvent& event ) { event.Skip(); }
 		virtual void OnCreateRequirements( wxCommandEvent& event ) { event.Skip(); }
@@ -92,7 +96,7 @@ class venvDlg : public wxDialog
 
 	public:
 
-		venvDlg( wxWindow* parent, wxWindowID id = wxID_ANY, const wxString& title = _("Python virtual environment dialog"), const wxPoint& pos = wxDefaultPosition, const wxSize& size = wxSize( 457,434 ), long style = wxDEFAULT_DIALOG_STYLE );
+		venvDlg( wxWindow* parent, wxWindowID id = wxID_ANY, const wxString& title = _("Python plugin management dialog"), const wxPoint& pos = wxDefaultPosition, const wxSize& size = wxSize( 457,434 ), long style = wxDEFAULT_DIALOG_STYLE );
 
 		~venvDlg();
 

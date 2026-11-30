@@ -70,3 +70,23 @@ std::vector<PythonPluginManifest> loadManifests(const fs::path& rootDir)
 
     return scripts;
 }
+
+PythonPluginManifest loadManifest(const fs::path& pluginName)
+{
+    if (!std::filesystem::is_directory(pluginName))
+    {
+        return {};
+    }
+
+    const auto manifestPath = pluginName / "python_plugin.manifest";
+
+    if (!std::filesystem::exists(manifestPath))
+    {
+        return {};
+    }
+
+    auto manifest = loadPythonPluginManifest(manifestPath);
+    manifest.manifestDir = pluginName;
+
+    return manifest;
+}

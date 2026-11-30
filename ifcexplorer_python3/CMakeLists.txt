@@ -2,6 +2,9 @@ cmake_minimum_required(VERSION 3.25)
 
 project(ifcexplorer_python3)
 
+set(Python3_FIND_REGISTRY NEVER)
+set(Python3_FIND_STRATEGY LOCATION)
+
 # copy scripts
 set(IFCEXPLORER_PYTHON3_COPY_SCRIPTS TRUE CACHE BOOL "copy scripts to output directory")
 
@@ -17,6 +20,7 @@ endif()
 find_package(wxWidgets CONFIG REQUIRED)
 find_package(Python3 COMPONENTS Interpreter Development REQUIRED)
 find_package(zip CONFIG REQUIRED)
+find_package(pybind11 CONFIG REQUIRED)
 
 add_library(ifcexplorer_python3 SHARED
         src/PluginPython3.cpp
@@ -60,21 +64,13 @@ add_library(ifcexplorer_python3 SHARED
         src/Face.hpp
         src/Face.cpp
         src/Polyline.hpp
-        src/Polyline.cpp)
+        src/Polyline.cpp
+	      src/PopulationObserverBinding.cpp
+        src/GlobalPyState.h
+        src/GlobalPyStates.cpp)
 
-if( CMAKE_BUILD_TYPE STREQUAL "Debug")
-  target_link_libraries(ifcexplorer_python3 PRIVATE ifcexplorer_plugin_d stdutils_d ifcdb_d gps_d Rpcrt4 glu32)
-elseif( CMAKE_BUILD_TYPE STREQUAL "Release")
-  target_link_libraries(ifcexplorer_python3 PRIVATE ifcexplorer_plugin stdutils ifcdb gps Rpcrt4 glu32)
-else()
-    MESSAGE( STATUS "CMAKE_BUILD_TYPE not set yet ${CMAKE_BUILD_TYPE}" )
-endif()
-
-target_include_directories(ifcexplorer_python3 PRIVATE ${CMAKE_SOURCE_DIR}/include)
-target_link_directories(ifcexplorer_python3 PRIVATE ${CMAKE_SOURCE_DIR}/lib)
-
-target_link_libraries(ifcexplorer_python3 PRIVATE Python3::Python)
-target_link_libraries(ifcexplorer_python3 PRIVATE wx::core wx::base zip::zip)
+target_link_libraries(ifcexplorer_python3 PRIVATE ifcexplorer_plugin Python3::Python stdutils ifcdb)
+target_link_libraries(ifcexplorer_python3 PRIVATE wx::core wx::base zip::zip pybind11::embed)
 target_compile_features(ifcexplorer_python3 PRIVATE cxx_std_17)
 add_dependencies(ifcexplorer_python3 ifcexplorer_python3_scripts)
 
@@ -93,8 +89,42 @@ endif(IFCEXPLORER_PYTHON3_TESTS_ENABLED)
 
 get_filename_component(EMBED_PYTHON_HOME ${Python3_EXECUTABLE} DIRECTORY)
 
-add_custom_command( TARGET ifcexplorer_python3 POST_BUILD
-        COMMAND ${CMAKE_COMMAND} -E copy_directory
-        ${EMBED_PYTHON_HOME}
+foreach (PYTHON_RUNTIME_LIBRARY ${Python3_RUNTIME_LIBRARY_DIRS})
+    if (PYTHON_RUNTIME_LIBRARY MATCHES "^${CMAKE_SOURCE_DIR}/.+")
+        set(PYD_DIRECTORY ${PYTHON_RUNTIME_LIBRARY})
+    endif ()
+endforeach ()
+
+if (!PYD_DIRECTORY)
+    message(FATAL_ERROR "could not find .pyd files")
+endif ()
+
+add_custom_command(TARGET ifcexplorer_python3 POST_BUILD
+        COMMAND ${CMAKE_COMMAND} -E make_directory
         $<TARGET_FILE_DIR:ifcexplorer_python3>/distrib
+        $<TARGET_FILE_DIR:ifcexplorer_python3>/distrib/lib
+        $<TARGET_FILE_DIR:ifcexplorer_python3>/distrib/tools
+        $<TARGET_FILE_DIR:ifcexplorer_python3>/distrib/bin
         COMMAND_EXPAND_LISTS)
+
+add_custom_command(TARGET ifcexplorer_python3 POST_BUILD
+        COMMAND ${CMAKE_COMMAND} -E copy_directory
+        ${EMBED_PYTHON_HOME}/Lib
+        $<TARGET_FILE_DIR:ifcexplorer_python3>/distrib/Lib
+        COMMAND_EXPAND_LISTS)
+
+add_custom_command(TARGET ifcexplorer_python3 POST_BUILD
+    COMMAND ${CMAKE_COMMAND} -E copy
+        ${EMBED_PYTHON_HOME}/python.exe
+        ${EMBED_PYTHON_HOME}/python313.dll
+        ${EMBED_PYTHON_HOME}/pythonw.exe
+        ${EMBED_PYTHON_HOME}/z.dll
+        $<TARGET_FILE_DIR:ifcexplorer_python3>/distrib/tools
+        COMMAND_EXPAND_LISTS)
+
+file(GLOB PYD_FILES ${PYD_DIRECTORY}/*.pyd ${PYD_DIRECTORY}/*.dll)
+add_custom_command(TARGET ifcexplorer_python3 POST_BUILD
+        COMMAND ${CMAKE_COMMAND} -E copy
+        ${PYD_FILES}
+        $<TARGET_FILE_DIR:ifcexplorer_python3>/distrib/bin
+)

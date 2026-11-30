@@ -14,34 +14,42 @@ ManifestAction::ManifestAction(const PythonPluginManifest& manifest)
 
 void ManifestAction::execute() const
 {
-    try
+    std::thread([this]()
     {
-        m_logInterface->log(sdm::plugin::MessageLevel::Info, "PythonMessage", ">>> Python plugin: " + getName());
-        m_logInterface->log(sdm::plugin::MessageLevel::Info, "PythonMessage", ">>> Python version: " + std::string(Py_GetVersion()));
+        //PyGILState_STATE gstate = PyGILState_Ensure();
 
-        Interpreter interpreter(PluginState{{}, getName()}, m_state);
-        interpreter.setVenvDir(m_manifest.manifestDir / "venv");
-        interpreter.setScriptPath(m_manifest.manifestDir / m_manifest.scriptName);
-        interpreter.run();
-
-        if (interpreter.getUpdateState() && m_state.states)
+        try
         {
-            m_state.states->compile();
-        }
-    }
-    catch (std::exception& e)
-    {
-        std::string message(e.what());
-        sdm::plugin::MessageLevel level(sdm::plugin::MessageLevel::Verbose);
+            m_logInterface->log(sdm::plugin::MessageLevel::Info, "PythonMessage", ">>> Python plugin: " + getName());
+            m_logInterface->log(sdm::plugin::MessageLevel::Info, "PythonMessage", ">>> Python version: " + std::string(Py_GetVersion()));
 
-        if (message.find("Error]") != std::string::npos)
+            Interpreter interpreter(PluginState{{}, getName()}, m_state);
+            interpreter.setVenvDir(m_manifest.manifestDir / "venv");
+            interpreter.setScriptPath(m_manifest.manifestDir / m_manifest.scriptName);
+            interpreter.run();
+
+            if (interpreter.getUpdateState() && m_state.states)
+            {
+                m_state.states->compile();
+            }
+        }
+        catch (std::exception& e)
         {
-            level = sdm::plugin::MessageLevel::Error;
+            //PyGILState_Release(gstate);
+
+            std::string message(e.what());
+            sdm::plugin::MessageLevel level(sdm::plugin::MessageLevel::Verbose);
+
+            if (message.find("Error]") != std::string::npos)
+            {
+                level = sdm::plugin::MessageLevel::Error;
+            }
+
+            m_logInterface->log(level, "PythonActionExecute", e.what());
+            Py_FinalizeEx();
         }
 
-        m_logInterface->log(level, "PythonActionExecute", e.what());
-        Py_FinalizeEx();
-    }
+        m_logInterface->log(sdm::plugin::MessageLevel::Info, "PythonMessage", ">>> Python plugin finished");
 
-    m_logInterface->log(sdm::plugin::MessageLevel::Info, "PythonMessage", ">>> Python plugin finished");
+    }).detach();
 }

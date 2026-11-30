@@ -20,6 +20,9 @@ class ManifestAction : public sdm::plugin::ActionFeatureHelper
     void setAppFeature(sdm::plugin::AppFeatureHelper* appFeature) { m_state.appFeature = appFeature; }
     void setLogInterface(sdm::plugin::LiveLogInterface* logInterface) { m_logInterface = logInterface; }
     void setSettingsInterface(sdm::plugin::SettingsInterface* settingsInterface) { m_state.settingsInterface = settingsInterface; }
+    void setParentWindow(intptr_t hParentWnd) { m_state.hParentWnd = hParentWnd; }
+
+    const std::string getActionName() { return m_manifest.actionName; }
 
   private:
     PythonPluginManifest m_manifest;

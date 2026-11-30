@@ -17,6 +17,7 @@ namespace
     IfcDB::utils::PopulationStates* states = nullptr;
     sdm::plugin::AppFeature* appFeature = nullptr;
     sdm::plugin::SettingsInterface* settingsInterface = nullptr;
+    intptr_t hParentWnd = 0;
   };
 }
 

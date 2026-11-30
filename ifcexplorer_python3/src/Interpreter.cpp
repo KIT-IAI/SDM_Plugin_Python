@@ -9,7 +9,9 @@
 #include "Interpreter.hpp"
 #include "ModuleDocument.hpp"
 #include "InterpreterError.hpp"
+#include "PopulationObserverBinding.h"
 #include <string_view>
+#include <pybind11/pybind11.h>
 
 stdutils::fs::path findScriptsDir()
 {
@@ -153,9 +155,7 @@ void Interpreter::run()
         return PyModule_Create(&PluginModuleDefinition);
     });
 
-    PyImport_AppendInittab("ifcdb", []() {
-        return PyModule_Create(&IfcDBModuleDefinition);
-    });
+    PyImport_AppendInittab("ifcdb", &PyInit_ifcdb);
 
     if (hasVenv())
     {
@@ -186,18 +186,46 @@ void Interpreter::run()
     }
 
     {
-        const auto pluginModule = PyImport_ImportModule("plugin");
-        const auto pluginCapsule = PyCapsule_New(&m_pluginState, "plugin._C_API", nullptr);
-        PyModule_AddObject(pluginModule, "_C_API", pluginCapsule);
+      // Plugin-Modul
+      PyObject* pluginModule = PyImport_ImportModule("plugin");
+      if (!pluginModule)
+        checkError();
+
+      PyObject* pluginCapsule =
+        PyCapsule_New(&m_pluginState, "plugin._C_API", nullptr);
+
+      if (!pluginCapsule ||
+        PyModule_AddObject(pluginModule, "_C_API", pluginCapsule) < 0)
+      {
+        Py_XDECREF(pluginCapsule);
+        Py_DECREF(pluginModule);
+        checkError();
+      }
+
+      Py_DECREF(pluginModule);
     }
 
     {
-        const auto pluginModule = PyImport_ImportModule("ifcdb");
-        const auto pluginCapsule = PyCapsule_New(&m_ifcDbState, "ifcdb._C_API", nullptr);
-        PyModule_AddObject(pluginModule, "_C_API", pluginCapsule);
-    }
+      // IfcDB-Modul
+      PyObject* ifcdbModule = PyImport_ImportModule("ifcdb");
+      if (!ifcdbModule)
+        checkError();
 
-    m_ifcDbState.types = initTypes(PyImport_ImportModule("plugin"));
+      PyObject* ifcdbCapsule =
+        PyCapsule_New(&m_ifcDbState, "ifcdb._C_API", nullptr);
+
+      if (!ifcdbCapsule ||
+        PyModule_AddObject(ifcdbModule, "_C_API", ifcdbCapsule) < 0)
+      {
+        Py_XDECREF(ifcdbCapsule);
+        Py_DECREF(ifcdbModule);
+        checkError();
+      }
+
+      m_ifcDbState.types = initTypes(ifcdbModule);
+
+      Py_DECREF(ifcdbModule);
+    }
 
     if (hasVenv())
     {
@@ -239,32 +267,29 @@ void Interpreter::run()
         }
     }
 
-    PyGILState_Ensure();
     Py_FinalizeEx();
 }
 
 void Interpreter::checkError() const
 {
+    if (!PyErr_Occurred())
+        return;
+
     PyObject* pType = nullptr;
     PyObject* pError = nullptr;
     PyObject* pTraceback = nullptr;
+
     PyErr_Fetch(&pType, &pError, &pTraceback);
-
-    if (!pType)
-    {
-        return;
-    }
-
     PyErr_NormalizeException(&pType, &pError, &pTraceback);
 
-    std::string errorType = makeErrorTypeStr(pType);
-    std::string shortMessage = makeShortMessageStr(pError);
-    std::string longMessage = makeLongMessageStr(pTraceback);
-    std::string file;
+    PyObjectPtr type(pType);
+    PyObjectPtr error(pError);
+    PyObjectPtr traceback(pTraceback);
 
-    Py_DecRef(pType);
-    Py_DecRef(pError);
-    Py_DecRef(pTraceback);
+    std::string errorType = makeErrorTypeStr(type.get());
+    std::string shortMessage = makeShortMessageStr(error.get());
+    std::string longMessage = makeLongMessageStr(traceback.get());
+    std::string file;
 
     throw InterpreterError(errorType, shortMessage, longMessage, file);
 }

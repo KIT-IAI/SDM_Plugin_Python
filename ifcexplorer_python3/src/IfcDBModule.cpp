@@ -8,7 +8,9 @@
 #include "Face.hpp"
 #include "Polyline.hpp"
 #include "Interpreter.hpp"
+#include "PopulationObserverBinding.h"
 #include <stdutils/utf8.hpp>
+#include <pybind11/pybind11.h>
 
 /**
  * Document
@@ -31,6 +33,7 @@ extern PyObject* getReferencePoint(PyObject* self, void*);
 extern PyObject* getDefaultSRS(PyObject* self, void*);
 extern PyObject* deleteEntity(PyObject* self, PyObject* args);
 extern PyObject* getApplicationSettings(PyObject* self, PyObject*);
+extern PyObject* getParentWnd(PyObject* self, void*);
 
 /**
  * Entity
@@ -56,7 +59,13 @@ extern PyObject* getStringAttribute(PyIfcdb::Entity* entity, PyObject* args);
 extern PyObject* addGeometryFace(PyIfcdb::Entity* entity, PyObject* args);
 extern PyObject* addGeometryPolyline(PyIfcdb::Entity* entity, PyObject* args);
 extern PyObject* addStringAttribute(PyIfcdb::Entity* entity, PyObject* args);
+extern PyObject* addDoubleAttribute(PyIfcdb::Entity* entity, PyObject* args);
 extern PyObject* addDateAttribute(PyIfcdb::Entity* entity, PyObject* args);
+extern PyObject* addIntegerAttribute(PyIfcdb::Entity* entity, PyObject* args);
+extern PyObject* setStringAttribute(PyIfcdb::Entity* entity, PyObject* args);
+extern PyObject* setDoubleAttribute(PyIfcdb::Entity* entity, PyObject* args);
+extern PyObject* setDateAttribute(PyIfcdb::Entity* entity, PyObject* args);
+extern PyObject* setIntegerAttribute(PyIfcdb::Entity* entity, PyObject* args);
 extern PyObject* calcQuantities(PyIfcdb::Entity* entity, void*);
 extern PyObject* setParent(PyIfcdb::Entity* entity, PyObject* args);
 extern PyObject* findPropertyValue(PyIfcdb::Entity* entity, PyObject* args);
@@ -150,6 +159,7 @@ Types initTypes(PyObject* m)
     { "get_default_srs", (PyCFunction)getDefaultSRS, METH_VARARGS, "get default SRS" },
     { "delete_entity", (PyCFunction)deleteEntity, METH_VARARGS, "delete a entity" },
     { "get_application_settings", (PyCFunction)getApplicationSettings, METH_VARARGS, "get settings from the host application" },
+    { "get_parent_window", (PyCFunction)getParentWnd, METH_VARARGS, "get the window handle of host application" },
     { nullptr }
   };
   
@@ -184,7 +194,13 @@ Types initTypes(PyObject* m)
     { "add_geometry_polygon", (PyCFunction)addGeometryFace, METH_VARARGS, "add a list of points as polygon" },
     { "add_geometry_polyline", (PyCFunction)addGeometryPolyline, METH_VARARGS, "add a list of points as polyline" },
     { "add_string_attribute", (PyCFunction)addStringAttribute, METH_VARARGS, "add new string attribute" },
+    { "add_double_attribute", (PyCFunction)addDoubleAttribute, METH_VARARGS, "add new double attribute" },
     { "add_date_attribute", (PyCFunction)addDateAttribute, METH_VARARGS, "add new string attribute" },
+    { "add_integer_attribute", (PyCFunction)addIntegerAttribute, METH_VARARGS, "add new integer attribute" },
+    { "set_string_attribute", (PyCFunction)setStringAttribute, METH_VARARGS, "set value of existing string attribute" },
+    { "set_double_attribute", (PyCFunction)setDoubleAttribute, METH_VARARGS, "set value of existing double attribute" },
+    { "set_date_attribute", (PyCFunction)setDateAttribute, METH_VARARGS, "set value of existing date attribute" },
+    { "set_integer_attribute", (PyCFunction)setIntegerAttribute, METH_VARARGS, "set value of existing integer attribute" },
     { "calc_quantities", (PyCFunction)calcQuantities, METH_NOARGS, "calculates quantities" },
     { "set_parent", (PyCFunction)setParent, METH_VARARGS, "set parent child relationship" },
     { "find_property_value", (PyCFunction)findPropertyValue, METH_VARARGS, "find property value by the specified name" },
@@ -389,6 +405,7 @@ PyObject* getDocument(PyObject* self, PyObject* args)
   document->states = state.states;
   document->appFeature = state.appFeature;
   document->settingsInterface = state.settingsInterface;
+  document->hParentWnd = state.hParentWnd;
 
   return (PyObject*)document;
 }
@@ -401,3 +418,48 @@ static PyMethodDef IfcdbMethodDefinitions[] = {
 PyModuleDef IfcDBModuleDefinition = {
         PyModuleDef_HEAD_INIT, "ifcdb", nullptr, -1, IfcdbMethodDefinitions, nullptr
 };
+
+bool PyUnicodeToWString(PyObject* obj, std::tstring& result)
+{
+  if (!PyUnicode_Check(obj))
+    return false;
+
+  Py_ssize_t length = 0;
+
+  wchar_t* buffer = PyUnicode_AsWideCharString(obj, &length);
+
+  if (!buffer)
+    return false;
+
+  std::unique_ptr<wchar_t, decltype(&PyMem_Free)> ptr(buffer, PyMem_Free);
+
+  result.assign(buffer, length);
+
+  return true;
+}
+
+PyMODINIT_FUNC PyInit_ifcdb(void)
+{
+  PyObject* module = PyModule_Create(&IfcDBModuleDefinition);
+
+  if (!module)
+    return nullptr;
+
+  try
+  {
+    initPopulationObserver(module);
+    return module;
+  }
+  catch (pybind11::error_already_set& e)
+  {
+    e.restore();
+    Py_DECREF(module);
+    return nullptr;
+  }
+  catch (const std::exception& e)
+  {
+    Py_DECREF(module);
+    PyErr_SetString(PyExc_RuntimeError, e.what());
+    return nullptr;
+  }
+}

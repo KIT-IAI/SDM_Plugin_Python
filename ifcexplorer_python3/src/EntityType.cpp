@@ -5,6 +5,7 @@
 #include <stdutils/utf8.hpp>
 
 extern IfcDBState& getIfcDBState();
+extern bool PyUnicodeToWString(PyObject* obj, std::tstring& result);
 extern PyObject* processIfcProperties(IfcDB::ModelInfo* pModelInfo, IfcDB::Property* pProperty);
 extern IfcDB::IfcRelationType getRelationType(const std::tstring& relationType);
 
@@ -86,7 +87,7 @@ PyObject* getRelationsEntityType(PyIfcdb::EntityType* entityType, PyObject* args
 
   if (obj != nullptr)
   {
-    relationType = PyUnicode_AsWideCharString(obj, nullptr);
+    PyUnicodeToWString(obj, relationType);
   }
 
   IfcDB::IfcRelationList relations;

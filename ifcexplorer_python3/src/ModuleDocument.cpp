@@ -6,6 +6,7 @@
 #include <stdutils/executable.hpp>
 
 extern IfcDBState& getIfcDBState();
+extern bool PyUnicodeToWString(PyObject* obj, std::tstring& result);
 extern PyObject* getPyList(const IfcDB::Point& point);
 
 PyObject* loadData(PyObject* self, PyObject* args)
@@ -30,7 +31,9 @@ PyObject* loadData(PyObject* self, PyObject* args)
   }
 
   bool merge = PyObject_IsTrue(objMerge);
-  std::tstring filename = PyUnicode_AsWideCharString(objFilename, nullptr);
+
+  std::tstring filename;
+  PyUnicodeToWString(objFilename, filename);
 
   if (document->appFeature)
   {
@@ -96,7 +99,8 @@ PyObject* getEntitiesByType(PyObject* self, PyObject* args)
     return nullptr;
   }
 
-  std::tstring entityType = PyUnicode_AsWideCharString(objClassName, nullptr);
+  std::tstring entityType;
+  PyUnicodeToWString(objClassName, entityType);
 
   IfcDB::IfcEntityList entities;
   document->db->getList(entityType, entities);
@@ -181,8 +185,11 @@ PyObject* createFeature(PyObject* self, PyObject* args)
     return nullptr;
   }
 
-  std::tstring gmlId = PyUnicode_AsWideCharString(objGmlId, nullptr);
-  std::tstring className = PyUnicode_AsWideCharString(objClassName, nullptr);
+  std::tstring gmlId;
+  PyUnicodeToWString(objGmlId, gmlId);
+
+  std::tstring className;
+  PyUnicodeToWString(objClassName, className);
 
   auto item = (PyIfcdb::Entity*)applicationState.types.entity->tp_alloc(applicationState.types.entity, 0);
   item->entity = document->db->createFeature(gmlId, className, 0);
@@ -215,7 +222,8 @@ PyObject* createEntity(PyObject* self, PyObject* args)
     return nullptr;
   }
 
-  std::tstring entityType = PyUnicode_AsWideCharString(objEntityType, nullptr);
+  std::tstring entityType;
+  PyUnicodeToWString(objEntityType, entityType);
 
   IfcDB::DefaultFactory factory;
   IfcDB::IfcClass ifcClass = factory.getIfcDBClassType(toUtf8(entityType).c_str());
@@ -259,7 +267,8 @@ PyObject* logMessage(PyObject* self, PyObject* args)
   {
     PyObject* objStr = PyObject_Str(obj);
 
-    std::tstring messageStr = PyUnicode_AsWideCharString(objStr, nullptr);
+    std::tstring messageStr;
+    PyUnicodeToWString(objStr, messageStr);
 
     IfcDB::Message* pMessage = new IfcDB::Message(IfcDB::MT_COMMENT, _T("PythonMessage"), messageStr);
 
@@ -305,8 +314,13 @@ PyObject* srsTransform(PyObject* self, PyObject* args)
     return PyList_New(0);
   }
 
-  IfcDB::SrsType sourceSrs = IfcDB::cSrsManager::getSrsType(PyUnicode_AsWideCharString(objSourceSrs, nullptr));
-  IfcDB::SrsType targetSrs = IfcDB::cSrsManager::getSrsType(PyUnicode_AsWideCharString(objTargetSrs, nullptr));
+  std::wstring sourceSrsStr;
+  PyUnicodeToWString(objSourceSrs, sourceSrsStr);
+  IfcDB::SrsType sourceSrs = IfcDB::cSrsManager::getSrsType(sourceSrsStr);
+
+  std::wstring targetSrsStr;
+  PyUnicodeToWString(objTargetSrs, targetSrsStr);
+  IfcDB::SrsType targetSrs = IfcDB::cSrsManager::getSrsType(targetSrsStr);
 
   IfcDB::Point pnt;
 
@@ -616,6 +630,25 @@ PyObject* getApplicationSettings(PyObject* self, PyObject*)
     PyDict_SetItem(dictObj, PyUnicode_FromString("OpenWeatherAPIKey"), PyUnicode_FromString(toUtf8(settings.m_OpenWeatherAPIKey).c_str()));
 
     return dictObj;
+  }
+
+  Py_RETURN_NONE;
+}
+
+PyObject* getParentWnd(PyObject* self, void*)
+{
+  const auto document = reinterpret_cast<Document*>(self);
+
+  if (!document->db)
+  {
+    PyErr_SetString(PyExc_AttributeError, "db");
+
+    Py_RETURN_NONE;
+  }
+
+  if (document->hParentWnd)
+  {
+    return PyLong_FromLongLong(static_cast<long long>(document->hParentWnd));
   }
 
   Py_RETURN_NONE;

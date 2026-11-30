@@ -5,6 +5,7 @@
 #include <stdutils/utf8.hpp>
 
 extern IfcDBState& getIfcDBState();
+extern bool PyUnicodeToWString(PyObject* obj, std::tstring& result);
 
 PyObject* getGeometryType(PyIfcdb::Geometry* geometry, void*)
 {
@@ -131,8 +132,13 @@ PyObject* geometrySrsTransform(PyIfcdb::Geometry* geometry, PyObject* args)
     return PyList_New(0);
   }
 
-  IfcDB::SrsType sourceSrs = IfcDB::cSrsManager::getSrsType(PyUnicode_AsWideCharString(objSourceSrs, nullptr));
-  IfcDB::SrsType targetSrs = IfcDB::cSrsManager::getSrsType(PyUnicode_AsWideCharString(objTargetSrs, nullptr));
+  std::wstring sourceSrsStr;
+  PyUnicodeToWString(objSourceSrs, sourceSrsStr);
+  IfcDB::SrsType sourceSrs = IfcDB::cSrsManager::getSrsType(sourceSrsStr);
+
+  std::wstring targetSrsStr;
+  PyUnicodeToWString(objTargetSrs, targetSrsStr);
+  IfcDB::SrsType targetSrs = IfcDB::cSrsManager::getSrsType(targetSrsStr);
 
   IfcDB::Point pnt;
 

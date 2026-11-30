@@ -17,6 +17,7 @@ using namespace sdm::plugin;
 IMPLEMENT_PLUGIN(PluginPython3);
 
 PluginPython3::PluginPython3()
+  : m_venvFeature([this](const PythonPluginManifest& manifest) { addManifestAction(manifest); }, [this](const std::string& manifestName) -> bool { return removeManifestAction(manifestName); })
 {
     PluginState pluginState;
     IfcDBState dummy;
@@ -57,6 +58,21 @@ PluginPython3::PluginPython3()
         for (const auto& action : m_manifestActions)
         {
             action->setDb(db);
+        }
+    });
+
+    m_MainFrameObserver.attach([this](sdm::plugin::MainFrameInterface* pMainFrameInterface)
+    { 
+        m_venvFeature.setMainFrameWnd(pMainFrameInterface->getParentWnd());
+
+        for (const auto& pythonAction : m_features)
+        {
+          pythonAction->setParentWindow(pMainFrameInterface->getParentWnd());
+        }
+
+        for (const auto& action : m_manifestActions)
+        {
+          action->setParentWindow(pMainFrameInterface->getParentWnd());
         }
     });
 
@@ -156,6 +172,7 @@ std::vector<sdm::plugin::Feature*> PluginPython3::getFeatures() const
     features.emplace_back(const_cast<VenvAction*>(&m_venvFeature));
     features.emplace_back(const_cast<SeparatorAction*>(&m_separatorAction));
     features.emplace_back(const_cast<sdm::plugin::DocumentObserverImpl*>(&m_documentObserver));
+    features.emplace_back(const_cast<sdm::plugin::MainFrameObserverImpl*>(&m_MainFrameObserver));
     features.emplace_back(const_cast<sdm::plugin::LiveLogObserver*>(&m_liveLogObserver));
     features.emplace_back(const_cast<sdm::plugin::AppFeatureHelper*>(&m_appFeature));
     features.emplace_back(const_cast<sdm::plugin::SettingsFeature*>(&m_settingsFeature));
@@ -178,16 +195,78 @@ void PluginPython3::addFeature(std::string name)
     m_features.emplace_back(std::make_unique<PythonAction>(name, "Python"));
 }
 
+void PluginPython3::addManifestAction(const PythonPluginManifest& manifest)
+{
+    m_manifestActions.emplace_back(std::make_unique<ManifestAction>(manifest));
+
+    m_appFeature.registerPluginEvent(stdutils::fromUtf8(manifest.actionName));
+
+    m_documentObserver.attach([&](IfcDB::Populationi* db)
+    {
+        for (const auto& action : m_manifestActions)
+        {
+            action->setDb(db);
+        }
+    });
+
+    m_documentObserver.attach([&](IfcDB::utils::PopulationSubject* pStates)
+    {
+        for (const auto& action : m_manifestActions)
+        {
+            action->setStates(dynamic_cast<IfcDB::utils::PopulationStates*>(pStates));
+        }
+    });
+
+    m_liveLogObserver.attach([&](sdm::plugin::LiveLogInterface* logInterface)
+    {
+        for (const auto& action : m_manifestActions)
+        {
+            action->setLogInterface(logInterface);
+        }
+    });
+
+    m_settingsFeature.attach([&](sdm::plugin::SettingsInterface* settingsInterface)
+    {
+        for (const auto& pythonAction : m_features)
+        {
+            pythonAction->setSettingsInterface(settingsInterface);
+        }
+
+        for (const auto& action : m_manifestActions)
+        {
+            action->setSettingsInterface(settingsInterface);
+        }
+    });
+}
+
+bool PluginPython3::removeManifestAction(const std::string& manifestName)
+{
+    for (auto it = m_manifestActions.begin(); it != m_manifestActions.end(); )
+    {
+        if (it->get()->getActionName() == manifestName)
+        {
+            it = m_manifestActions.erase(it);
+            return true;
+        }
+
+        ++it;
+    }
+
+    //m_appFeature.removePluginEvent(stdutils::fromUtf8(manifestName));
+
+    return false;
+}
+
 ComponentInfo PluginPython3::getComponentInfo(const RequiredComponent& requiredComponent) const
 {
-  ComponentRegistry availableComponents;
-  availableComponents.addAvailable(IFCDB_INTERFACE_COMPONENT_NAME, IFCDB_INTERFACE_COMPONENT_VERSION, IFCDB_INTERFACE_COMPONENT_HINT, std::atoi(IFCDB_INTERFACE_COMPONENT_DATE.data()));
-  availableComponents.addAvailable(PLUGIN_INTERFACE_COMPONENT_NAME, PLUGIN_INTERFACE_COMPONENT_VERSION, PLUGIN_INTERFACE_COMPONENT_HINT, std::atoi(PLUGIN_INTERFACE_COMPONENT_DATE.data()));
+    ComponentRegistry availableComponents;
+    availableComponents.addAvailable(IFCDB_INTERFACE_COMPONENT_NAME, IFCDB_INTERFACE_COMPONENT_VERSION, IFCDB_INTERFACE_COMPONENT_HINT, std::atoi(IFCDB_INTERFACE_COMPONENT_DATE.data()));
+    availableComponents.addAvailable(PLUGIN_INTERFACE_COMPONENT_NAME, PLUGIN_INTERFACE_COMPONENT_VERSION, PLUGIN_INTERFACE_COMPONENT_HINT, std::atoi(PLUGIN_INTERFACE_COMPONENT_DATE.data()));
 
-  return availableComponents.getInfo(requiredComponent);
+    return availableComponents.getInfo(requiredComponent);
 }
 
 const sdm::plugin::InitializationState& PluginPython3::getInitializationState() const
 {
-  return m_initState;
+    return m_initState;
 }

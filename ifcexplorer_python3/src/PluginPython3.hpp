@@ -2,6 +2,7 @@
 
 #include <Plugin.hpp>
 #include <DocumentObserver.hpp>
+#include <MainFrameObserverImpl.hpp>
 #include <LiveLogFeature.hpp>
 #include <AppFeatureHelper.hpp>
 #include <Python.h>
@@ -26,6 +27,8 @@ class PluginPython3 : public sdm::plugin::Plugin
     std::vector<sdm::plugin::Feature*> getFeatures() const override;
 
     void addFeature(std::string name);
+    void addManifestAction(const PythonPluginManifest& manifest);
+    bool removeManifestAction(const std::string& manifestName);
 
     sdm::plugin::ComponentInfo getComponentInfo(const sdm::plugin::RequiredComponent& requiredComponent) const override;
     const sdm::plugin::InitializationState& getInitializationState() const override;
@@ -38,6 +41,7 @@ class PluginPython3 : public sdm::plugin::Plugin
     stdutils::fs::path findScriptsDir();
 
     sdm::plugin::DocumentObserverImpl m_documentObserver;
+    sdm::plugin::MainFrameObserverImpl m_MainFrameObserver;
     sdm::plugin::LiveLogObserver m_liveLogObserver;
     sdm::plugin::AppFeatureHelper m_appFeature;
     sdm::plugin::SettingsFeature m_settingsFeature;

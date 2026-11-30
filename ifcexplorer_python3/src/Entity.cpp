@@ -7,6 +7,7 @@
 #include <stdutils/utf8.hpp>
 
 extern IfcDBState& getIfcDBState();
+extern bool PyUnicodeToWString(PyObject* obj, std::tstring& result);
 extern PyObject* getPyList(const IfcDB::Point& point);
 extern PyObject* processAttributes(IfcDB::IfcEntity* pEntity);
 extern PyObject* processIfcProperties(IfcDB::ModelInfo* pModelInfo, IfcDB::Property* pProperty);
@@ -35,7 +36,10 @@ PyObject* getEntityName(PyIfcdb::Entity* entity, void*)
 
 int setEntityName(PyIfcdb::Entity* entity, PyObject* args, void*)
 {
-  entity->entity->setName(PyUnicode_AsWideCharString(args, nullptr));
+  std::wstring strValue;
+  PyUnicodeToWString(args, strValue);
+
+  entity->entity->setName(strValue);
 
   auto& state = getIfcDBState();
   state.updateState = true;
@@ -50,7 +54,10 @@ PyObject* getEntityDescription(PyIfcdb::Entity* entity, void*)
 
 int setEntityDescription(PyIfcdb::Entity* entity, PyObject* args, void*)
 {
-  entity->entity->setDescription(PyUnicode_AsWideCharString(args, nullptr));
+  std::wstring strValue;
+  PyUnicodeToWString(args, strValue);
+
+  entity->entity->setDescription(strValue);
 
   auto& state = getIfcDBState();
   state.updateState = true;
@@ -75,7 +82,10 @@ PyObject* getEntityObjectType(PyIfcdb::Entity* entity, void*)
 
 int setEntityObjectType(PyIfcdb::Entity* entity, PyObject* args, void*)
 {
-  entity->entity->setObjectType(PyUnicode_AsWideCharString(args, nullptr));
+  std::wstring strValue;
+  PyUnicodeToWString(args, strValue);
+
+  entity->entity->setObjectType(strValue);
 
   auto& state = getIfcDBState();
   state.updateState = true;
@@ -90,7 +100,10 @@ PyObject* getEntityLayer(PyIfcdb::Entity* entity, void*)
 
 int setEntityLayer(PyIfcdb::Entity* entity, PyObject* args, void*)
 {
-  entity->entity->setLayer(PyUnicode_AsWideCharString(args, nullptr));
+  std::wstring strValue;
+  PyUnicodeToWString(args, strValue);
+
+  entity->entity->setLayer(strValue);
 
   auto& state = getIfcDBState();
   state.updateState = true;
@@ -153,18 +166,27 @@ PyObject* getEntityLongName(PyIfcdb::Entity* entity, void*)
 
 PyObject* getStringAttribute(PyIfcdb::Entity* entity, PyObject* args)
 {
-  std::tstring value;
+  IfcDB::ModelInfo* pModelInfo = entity->entity->getModelInfo();
+  IfcDB::Populationi* pDB = pModelInfo->getPopulation();
 
-  PyObject* obj;
-  const auto r = PyArg_ParseTuple(args, "U", &obj);
-
-  if (r == 0)
+  if (!pDB)
   {
-    // PyArg_ParseTuple raises an exception if parsing the tuple fails
+    PyErr_SetString(PyExc_AttributeError, "db");
     return nullptr;
   }
 
-  std::tstring attributName = PyUnicode_AsWideCharString(obj, nullptr);
+  std::tstring value;
+
+  PyObject* obj;
+
+  if (!PyArg_ParseTuple(args, "U", &obj))
+  {
+    pDB->getMessageLogger()->addMessage(new IfcDB::Message(IfcDB::MT_COMMENT, L"PythonMessage", L"Exception parsing Python values"));
+    return nullptr;
+  }
+
+  std::tstring attributName;
+  PyUnicodeToWString(obj, attributName);
 
   IfcDB::Feature* pFeature = dynamic_cast<IfcDB::Feature*>(entity->entity);
 
@@ -192,12 +214,22 @@ PyObject* getStringAttribute(PyIfcdb::Entity* entity, PyObject* args)
 
 PyObject* addGeometryFace(PyIfcdb::Entity* entity, PyObject* args)
 {
+  IfcDB::ModelInfo* pModelInfo = entity->entity->getModelInfo();
+  IfcDB::Populationi* pDB = pModelInfo->getPopulation();
+
+  if (!pDB)
+  {
+    PyErr_SetString(PyExc_AttributeError, "db");
+
+    Py_RETURN_NONE;
+  }
+
   PyObject* pointList;
   const auto r = PyArg_ParseTuple(args, "O!", &PyList_Type, &pointList);
 
   if (r == 0)
   {
-    // PyArg_ParseTuple raises an exception if parsing the tuple fails
+    pDB->getMessageLogger()->addMessage(new IfcDB::Message(IfcDB::MT_COMMENT, L"PythonMessage", L"Exception parsing Python values"));
     return nullptr;
   }
 
@@ -249,12 +281,22 @@ PyObject* addGeometryFace(PyIfcdb::Entity* entity, PyObject* args)
 
 PyObject* addGeometryPolyline(PyIfcdb::Entity* entity, PyObject* args)
 {
+  IfcDB::ModelInfo* pModelInfo = entity->entity->getModelInfo();
+  IfcDB::Populationi* pDB = pModelInfo->getPopulation();
+
+  if (!pDB)
+  {
+    PyErr_SetString(PyExc_AttributeError, "db");
+
+    Py_RETURN_NONE;
+  }
+
   PyObject* pointList;
   const auto r = PyArg_ParseTuple(args, "O!", &PyList_Type, &pointList);
 
   if (r == 0)
   {
-    // PyArg_ParseTuple raises an exception if parsing the tuple fails
+    pDB->getMessageLogger()->addMessage(new IfcDB::Message(IfcDB::MT_COMMENT, L"PythonMessage", L"Exception parsing Python values"));
     return nullptr;
   }
 
@@ -318,9 +360,7 @@ PyObject* addStringAttribute(PyIfcdb::Entity* entity, PyObject* args)
 
   if (!pFeature)
   {
-    IfcDB::Message* pMessage = new IfcDB::Message(IfcDB::MT_COMMENT, L"PythonMessage", L"Unable to create string attribute: Feature instance required");
-
-    pDB->getMessageLogger()->addMessage(pMessage);
+    pDB->getMessageLogger()->addMessage(new IfcDB::Message(IfcDB::MT_COMMENT, L"PythonMessage", L"Unable to create string attribute: Feature instance required"));
 
     Py_RETURN_NONE;
   }
@@ -331,14 +371,58 @@ PyObject* addStringAttribute(PyIfcdb::Entity* entity, PyObject* args)
 
   if (r == 0)
   {
-    // PyArg_ParseTuple raises an exception if parsing the tuple fails
+    pDB->getMessageLogger()->addMessage(new IfcDB::Message(IfcDB::MT_COMMENT, L"PythonMessage", L"Exception parsing Python values"));
     return nullptr;
   }
 
-  std::tstring propertyName = PyUnicode_AsWideCharString(objPropertyName, nullptr);
-  std::tstring propertyValue = PyUnicode_AsWideCharString(objPropertyValue, nullptr);
+  std::tstring propertyName;
+  PyUnicodeToWString(objPropertyName, propertyName);
+
+  std::tstring propertyValue;
+  PyUnicodeToWString(objPropertyValue, propertyValue);
+
+  pDB->getMessageLogger()->addMessage(new IfcDB::Message(IfcDB::MT_COMMENT, L"PythonMessage", propertyName + L" / " + propertyValue));
 
   pFeature->setStringAttribut(propertyName, propertyValue);
+
+  Py_RETURN_NONE;
+}
+
+PyObject* addDoubleAttribute(PyIfcdb::Entity* entity, PyObject* args)
+{
+  IfcDB::ModelInfo* pModelInfo = entity->entity->getModelInfo();
+  IfcDB::Populationi* pDB = pModelInfo->getPopulation();
+
+  if (!pDB)
+  {
+    PyErr_SetString(PyExc_AttributeError, "db");
+
+    Py_RETURN_NONE;
+  }
+
+  IfcDB::Feature* pFeature = dynamic_cast<IfcDB::Feature*>(entity->entity);
+
+  if (!pFeature)
+  {
+    pDB->getMessageLogger()->addMessage(new IfcDB::Message(IfcDB::MT_COMMENT, L"PythonMessage", L"Unable to create double attribute: Feature instance required"));
+
+    Py_RETURN_NONE;
+  }
+
+  PyObject* objPropertyName;
+  double propertyValue;
+  const auto r = PyArg_ParseTuple(args, "Ud", &objPropertyName, &propertyValue);
+
+  if (r == 0)
+  {
+    pDB->getMessageLogger()->addMessage(new IfcDB::Message(IfcDB::MT_COMMENT, L"PythonMessage", L"Exception parsing Python values"));
+    return nullptr;
+  }
+
+  std::tstring propertyName;
+  PyUnicodeToWString(objPropertyName, propertyName);
+
+  pFeature->setDoubleAttribut(propertyName, propertyValue);
 
   Py_RETURN_NONE;
 }
@@ -359,9 +443,7 @@ PyObject* addDateAttribute(PyIfcdb::Entity* entity, PyObject* args)
 
   if (!pFeature)
   {
-    IfcDB::Message* pMessage = new IfcDB::Message(IfcDB::MT_COMMENT, L"PythonMessage", L"Unable to create date attribute: Feature instance required");
-
-    pDB->getMessageLogger()->addMessage(pMessage);
+    pDB->getMessageLogger()->addMessage(new IfcDB::Message(IfcDB::MT_COMMENT, L"PythonMessage", L"Unable to create date attribute: Feature instance required"));
 
     Py_RETURN_NONE;
   }
@@ -374,15 +456,254 @@ PyObject* addDateAttribute(PyIfcdb::Entity* entity, PyObject* args)
 
   if (r == 0)
   {
-    // PyArg_ParseTuple raises an exception if parsing the tuple fails
+    pDB->getMessageLogger()->addMessage(new IfcDB::Message(IfcDB::MT_COMMENT, L"PythonMessage", L"Exception parsing Python values"));
     return nullptr;
   }
 
-  std::tstring propertyName = PyUnicode_AsWideCharString(objPropertyName, nullptr);
+  std::tstring propertyName;
+  PyUnicodeToWString(objPropertyName, propertyName);
 
   IfcDB::TimePosition* pTime = new IfcDB::TimePosition(propertyValueYear, propertyValueMonth, propertyValueDay);
 
   pFeature->setDateAttribut(propertyName, pTime);
+
+  Py_RETURN_NONE;
+}
+
+PyObject* addIntegerAttribute(PyIfcdb::Entity* entity, PyObject* args)
+{
+  IfcDB::ModelInfo* pModelInfo = entity->entity->getModelInfo();
+  IfcDB::Populationi* pDB = pModelInfo->getPopulation();
+
+  if (!pDB)
+  {
+    PyErr_SetString(PyExc_AttributeError, "db");
+
+    Py_RETURN_NONE;
+  }
+
+  IfcDB::Feature* pFeature = dynamic_cast<IfcDB::Feature*>(entity->entity);
+
+  if (!pFeature)
+  {
+    pDB->getMessageLogger()->addMessage(new IfcDB::Message(IfcDB::MT_COMMENT, L"PythonMessage", L"Unable to create integer attribute: Feature instance required"));
+
+    Py_RETURN_NONE;
+  }
+
+  PyObject* objPropertyName;
+  int64_t propertyValue;
+  const auto r = PyArg_ParseTuple(args, "UL", &objPropertyName, &propertyValue);
+
+  if (r == 0)
+  {
+    pDB->getMessageLogger()->addMessage(new IfcDB::Message(IfcDB::MT_COMMENT, L"PythonMessage", L"Exception parsing Python values"));
+    return nullptr;
+  }
+
+  std::tstring propertyName;
+  PyUnicodeToWString(objPropertyName, propertyName);
+
+  pFeature->setIntegerAttribut(propertyName, propertyValue);
+
+  Py_RETURN_NONE;
+}
+
+PyObject* setStringAttribute(PyIfcdb::Entity* entity, PyObject* args)
+{
+  IfcDB::ModelInfo* pModelInfo = entity->entity->getModelInfo();
+  IfcDB::Populationi* pDB = pModelInfo->getPopulation();
+
+  pDB->getMessageLogger()->addMessage(new IfcDB::Message(IfcDB::MT_COMMENT, L"PythonMessage", L"setStringAttribute1()"));
+
+  if (!pDB)
+  {
+    PyErr_SetString(PyExc_AttributeError, "db");
+
+    Py_RETURN_NONE;
+  }
+
+  IfcDB::Feature* pFeature = dynamic_cast<IfcDB::Feature*>(entity->entity);
+
+  if (!pFeature)
+  {
+    pDB->getMessageLogger()->addMessage(new IfcDB::Message(IfcDB::MT_COMMENT, L"PythonMessage", L"Unable to set string attribute: Feature instance required"));
+
+    Py_RETURN_NONE;
+  }
+
+  pDB->getMessageLogger()->addMessage(new IfcDB::Message(IfcDB::MT_COMMENT, L"PythonMessage", L"setStringAttribute2()"));
+
+  PyObject* objPropertyName;
+  PyObject* objPropertyValue;
+  const auto r = PyArg_ParseTuple(args, "UU", &objPropertyName, &objPropertyValue);
+
+  if (r == 0)
+  {
+    pDB->getMessageLogger()->addMessage(new IfcDB::Message(IfcDB::MT_COMMENT, L"PythonMessage", L"Exception parsing Python values"));
+    return nullptr;
+  }
+
+  pDB->getMessageLogger()->addMessage(new IfcDB::Message(IfcDB::MT_COMMENT, L"PythonMessage", L"Vor PyUnicodeToWString()"));
+
+  std::tstring propertyName;
+  PyUnicodeToWString(objPropertyName, propertyName);
+
+  pDB->getMessageLogger()->addMessage(new IfcDB::Message(IfcDB::MT_COMMENT, L"PythonMessage", L"Nach PyUnicodeToWString()"));
+
+  std::tstring propertyValue;
+  PyUnicodeToWString(objPropertyValue, propertyValue);
+
+  pDB->getMessageLogger()->addMessage(new IfcDB::Message(IfcDB::MT_COMMENT, L"PythonMessage", propertyName + L" / " + propertyValue));
+
+  if (auto pStringAttribut = pFeature->getStringAttributWert(propertyName))
+  {
+    pStringAttribut->value = propertyValue;
+  }
+  else
+  {
+    pDB->getMessageLogger()->addMessage(new IfcDB::Message(IfcDB::MT_COMMENT, L"PythonMessage", L"String attribute not available"));
+  }
+
+  Py_RETURN_NONE;
+}
+
+PyObject* setDoubleAttribute(PyIfcdb::Entity* entity, PyObject* args)
+{
+  IfcDB::ModelInfo* pModelInfo = entity->entity->getModelInfo();
+  IfcDB::Populationi* pDB = pModelInfo->getPopulation();
+
+  if (!pDB)
+  {
+    PyErr_SetString(PyExc_AttributeError, "db");
+
+    Py_RETURN_NONE;
+  }
+
+  IfcDB::Feature* pFeature = dynamic_cast<IfcDB::Feature*>(entity->entity);
+
+  if (!pFeature)
+  {
+    pDB->getMessageLogger()->addMessage(new IfcDB::Message(IfcDB::MT_COMMENT, L"PythonMessage", L"Unable to set double attribute: Feature instance required"));
+
+    Py_RETURN_NONE;
+  }
+
+  PyObject* objPropertyName;
+  double propertyValue;
+  const auto r = PyArg_ParseTuple(args, "Ud", &objPropertyName, &propertyValue);
+
+  if (r == 0)
+  {
+    pDB->getMessageLogger()->addMessage(new IfcDB::Message(IfcDB::MT_COMMENT, L"PythonMessage", L"Exception parsing Python values"));
+    return nullptr;
+  }
+
+  std::tstring propertyName;
+  PyUnicodeToWString(objPropertyName, propertyName);
+
+  if (auto pDoubleAttribut = pFeature->getDoubleAttributWert(propertyName))
+  {
+    pDoubleAttribut->value = propertyValue;
+  }
+  else
+  {
+    pDB->getMessageLogger()->addMessage(new IfcDB::Message(IfcDB::MT_COMMENT, L"PythonMessage", L"Double attribute not available"));
+  }
+
+  Py_RETURN_NONE;
+}
+
+PyObject* setDateAttribute(PyIfcdb::Entity* entity, PyObject* args)
+{
+  IfcDB::ModelInfo* pModelInfo = entity->entity->getModelInfo();
+  IfcDB::Populationi* pDB = pModelInfo->getPopulation();
+
+  if (!pDB)
+  {
+    PyErr_SetString(PyExc_AttributeError, "db");
+
+    Py_RETURN_NONE;
+  }
+
+  IfcDB::Feature* pFeature = dynamic_cast<IfcDB::Feature*>(entity->entity);
+
+  if (!pFeature)
+  {
+    pDB->getMessageLogger()->addMessage(new IfcDB::Message(IfcDB::MT_COMMENT, L"PythonMessage", L"Unable to set date attribute: Feature instance required"));
+
+    Py_RETURN_NONE;
+  }
+
+  PyObject* objPropertyName;
+  int propertyValueYear(0);
+  int propertyValueMonth(0);
+  int propertyValueDay(0);
+  const auto r = PyArg_ParseTuple(args, "Uiii", &objPropertyName, &propertyValueYear, &propertyValueMonth, &propertyValueDay);
+
+  if (r == 0)
+  {
+    pDB->getMessageLogger()->addMessage(new IfcDB::Message(IfcDB::MT_COMMENT, L"PythonMessage", L"Exception parsing Python values"));
+    return nullptr;
+  }
+
+  std::tstring propertyName;
+  PyUnicodeToWString(objPropertyName, propertyName);
+
+  if (auto pDateAttribut = pFeature->getDateAttributWert(propertyName))
+  {
+    pDB->getMessageLogger()->addMessage(new IfcDB::Message(IfcDB::MT_COMMENT, L"PythonMessage", L"Set date attribute not implemented!"));
+  }
+  else
+  {
+    pDB->getMessageLogger()->addMessage(new IfcDB::Message(IfcDB::MT_COMMENT, L"PythonMessage", L"Date attribute not available"));
+  }
+
+  Py_RETURN_NONE;
+}
+
+PyObject* setIntegerAttribute(PyIfcdb::Entity* entity, PyObject* args)
+{
+  IfcDB::ModelInfo* pModelInfo = entity->entity->getModelInfo();
+  IfcDB::Populationi* pDB = pModelInfo->getPopulation();
+
+  if (!pDB)
+  {
+    PyErr_SetString(PyExc_AttributeError, "db");
+
+    Py_RETURN_NONE;
+  }
+
+  IfcDB::Feature* pFeature = dynamic_cast<IfcDB::Feature*>(entity->entity);
+
+  if (!pFeature)
+  {
+    pDB->getMessageLogger()->addMessage(new IfcDB::Message(IfcDB::MT_COMMENT, L"PythonMessage", L"Unable to set integer attribute: Feature instance required"));
+
+    Py_RETURN_NONE;
+  }
+
+  PyObject* objPropertyName;
+  int64_t propertyValue;
+  const auto r = PyArg_ParseTuple(args, "UL", &objPropertyName, &propertyValue);
+
+  if (r == 0)
+  {
+    pDB->getMessageLogger()->addMessage(new IfcDB::Message(IfcDB::MT_COMMENT, L"PythonMessage", L"Exception parsing Python values"));
+    return nullptr;
+  }
+
+  std::tstring propertyName;
+  PyUnicodeToWString(objPropertyName, propertyName);
+
+  if (auto pIntegerAttribut = pFeature->getIntegerAttributWert(propertyName))
+  {
+    pIntegerAttribut->value = propertyValue;
+  }
+  else
+  {
+    pDB->getMessageLogger()->addMessage(new IfcDB::Message(IfcDB::MT_COMMENT, L"PythonMessage", L"Integer attribute not available"));
+  }
 
   Py_RETURN_NONE;
 }
@@ -431,7 +752,7 @@ PyObject* setParent(PyIfcdb::Entity* entity, PyObject* args)
 
   if (r == 0)
   {
-    // PyArg_ParseTuple raises an exception if parsing the tuple fails
+    pDB->getMessageLogger()->addMessage(new IfcDB::Message(IfcDB::MT_COMMENT, L"PythonMessage", L"Exception parsing Python values"));
     return nullptr;
   }
 
@@ -465,12 +786,16 @@ PyObject* findPropertyValue(PyIfcdb::Entity* entity, PyObject* args)
 
   if (r == 0)
   {
-    // PyArg_ParseTuple raises an exception if parsing the tuple fails
+    pDB->getMessageLogger()->addMessage(new IfcDB::Message(IfcDB::MT_COMMENT, L"PythonMessage", L"Exception parsing Python values"));
     return nullptr;
   }
 
-  std::tstring propertyType = PyUnicode_AsWideCharString(objPropertyType, nullptr);
-  std::tstring propertyName = PyUnicode_AsWideCharString(objPropertyName, nullptr);
+  std::tstring propertyType;
+  PyUnicodeToWString(objPropertyType, propertyType);
+
+  std::tstring propertyName;
+  PyUnicodeToWString(objPropertyName, propertyName);
+
   std::tstring propertyValue;
 
   if (pDB->findPropertyValue(entity->entity->getOid(), propertyType, propertyName, propertyValue) != nullptr)
@@ -527,12 +852,13 @@ PyObject* getRelationsEntity(PyIfcdb::Entity* entity, PyObject* args)
 
   if (r == 0)
   {
+    pDB->getMessageLogger()->addMessage(new IfcDB::Message(IfcDB::MT_COMMENT, L"PythonMessage", L"Exception parsing Python values"));
     return nullptr;
   }
 
   if (obj != nullptr)
   {
-    relationType = PyUnicode_AsWideCharString(obj, nullptr);
+    PyUnicodeToWString(obj, relationType);
   }
 
   IfcDB::IfcRelationList relations;
@@ -1052,22 +1378,22 @@ PyObject* getEntityAttributes(PyIfcdb::Entity* entity, void*)
   }
   else if (IfcDB::IfcBuildingExtension* pBuildingExtension = dynamic_cast<IfcDB::IfcBuildingExtension*>(pEntityExtension))
   {
-    (L"LongName", pBuildingExtension->getLongName());
-    (L"CompositionType", getCompositionTypeAsString(pBuildingExtension->getCompositionType()));
-    (L"ElevationOfRefHeight", std::to_string(pBuildingExtension->getElevationOfRefHeight()));
-    (L"ElevationOfTerrain", std::to_string(pBuildingExtension->getElevationOfTerrain()));
+    //(L"LongName", pBuildingExtension->getLongName());
+    //(L"CompositionType", getCompositionTypeAsString(pBuildingExtension->getCompositionType()));
+    //(L"ElevationOfRefHeight", std::to_string(pBuildingExtension->getElevationOfRefHeight()));
+    //(L"ElevationOfTerrain", std::to_string(pBuildingExtension->getElevationOfTerrain()));
   }
   else if (IfcDB::IfcBuildingStoreyExtension* pBuildingStoreyExtension = dynamic_cast<IfcDB::IfcBuildingStoreyExtension*>(pEntityExtension))
   {
-    (L"LongName", pBuildingStoreyExtension->getLongName());
-    (L"CompositionType", getCompositionTypeAsString(pBuildingStoreyExtension->getCompositionType()));
-    (L"Elevation", std::to_string(pBuildingStoreyExtension->getElevation()));
+    //(L"LongName", pBuildingStoreyExtension->getLongName());
+    //(L"CompositionType", getCompositionTypeAsString(pBuildingStoreyExtension->getCompositionType()));
+    //(L"Elevation", std::to_string(pBuildingStoreyExtension->getElevation()));
   }
   else if (IfcDB::IfcSpaceExtension* pSpaceExtension = dynamic_cast<IfcDB::IfcSpaceExtension*>(pEntityExtension))
   {
-    (L"LongName", pSpaceExtension->getLongName());
-    (L"CompositionType", getCompositionTypeAsString(pSpaceExtension->getCompositionType()));
-    (L"ElevationWithFlooring", std::to_string(pSpaceExtension->getElevationWithFlooring()));
+    //(L"LongName", pSpaceExtension->getLongName());
+    //(L"CompositionType", getCompositionTypeAsString(pSpaceExtension->getCompositionType()));
+    //(L"ElevationWithFlooring", std::to_string(pSpaceExtension->getElevationWithFlooring()));
 
     //if (ifcSchema != IfcDB::IfcHeaderData::IFC_UNKNOWN && ifcSchema <= IfcDB::IfcHeaderData::IFC_2X3)
     //{
@@ -1076,7 +1402,7 @@ PyObject* getEntityAttributes(PyIfcdb::Entity* entity, void*)
   }
   else if (IfcDB::IfcDistributionPortExtension* pDistributionPort = dynamic_cast<IfcDB::IfcDistributionPortExtension*>(pEntityExtension))
   {
-    (L"FlowDirection", pDistributionPort->getFlowDirection());
+    //(L"FlowDirection", pDistributionPort->getFlowDirection());
   }
   else if (IfcDB::IfcStructuralConnectionExtension* pStructuralConnection = dynamic_cast<IfcDB::IfcStructuralConnectionExtension*>(pEntityExtension))
   {
@@ -1344,13 +1670,23 @@ PyObject* getEntityAttributes(PyIfcdb::Entity* entity, void*)
 
 PyObject* isPointWithin(PyIfcdb::Entity* entity, PyObject* args)
 {
+  IfcDB::ModelInfo* pModelInfo = entity->entity->getModelInfo();
+  IfcDB::Populationi* pDB = pModelInfo->getPopulation();
+
+  if (!pDB)
+  {
+    PyErr_SetString(PyExc_AttributeError, "db");
+
+    Py_RETURN_NONE;
+  }
+
   PyObject* objPoint;
 
   const auto r = PyArg_ParseTuple(args, "O", &objPoint);
 
   if (r == 0)
   {
-    // PyArg_ParseTuple raises an exception if parsing the tuple fails
+    pDB->getMessageLogger()->addMessage(new IfcDB::Message(IfcDB::MT_COMMENT, L"PythonMessage", L"Exception parsing Python values"));
     return nullptr;
   }
 
@@ -1496,11 +1832,12 @@ PyObject* getEntityChildrenByType(PyIfcdb::Entity* entity, PyObject* args)
 
   if (r == 0)
   {
-    // PyArg_ParseTuple raises an exception if parsing the tuple fails
+    pDB->getMessageLogger()->addMessage(new IfcDB::Message(IfcDB::MT_COMMENT, L"PythonMessage", L"Exception parsing Python values"));
     return nullptr;
   }
 
-  std::tstring entityType = PyUnicode_AsWideCharString(objClassName, nullptr);
+  std::tstring entityType;
+  PyUnicodeToWString(objClassName, entityType);
 
   IfcDB::IfcEntityList childern;
   pDB->getChildren(entityType, entity->entity->getOid(), childern);

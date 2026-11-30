@@ -4,6 +4,16 @@
 #include "IfcDBState.hpp"
 #include "fs.hpp"
 
+struct PyObjectDeleter
+{
+  void operator()(PyObject* obj) const noexcept
+  {
+    Py_XDECREF(obj);
+  }
+};
+
+using PyObjectPtr = std::unique_ptr<PyObject, PyObjectDeleter>;
+
 class Interpreter
 {
   public:

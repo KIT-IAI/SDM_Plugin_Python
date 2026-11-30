@@ -46,12 +46,11 @@ PyObject* registerPlugin(PyObject* self, PyObject* args)
 }
 
 static PyMethodDef PluginMethodDefinitions[] = {
-        {"register", registerPlugin, METH_VARARGS,
-                "Register a plugin."},
-        {NULL, NULL, 0, NULL}
+    { "register", registerPlugin, METH_VARARGS, "Register a plugin."},
+    { NULL, NULL, 0, NULL}
 };
 
 PyModuleDef PluginModuleDefinition = {
-        PyModuleDef_HEAD_INIT, "plugin", NULL, -1, PluginMethodDefinitions,
-        NULL, NULL, NULL, NULL
+    PyModuleDef_HEAD_INIT, "plugin", NULL, -1, PluginMethodDefinitions,
+    NULL, NULL, NULL, NULL
 };

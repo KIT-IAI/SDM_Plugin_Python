@@ -2,7 +2,7 @@
 
 The [KITModelViewer](https://github.com/KIT-IAI/SDM_KITModelViewer) Python API is based on the open plugin interface. 
 In addition to the Python API, the plugin also provides a dialog for easily managing plugins. This includes not only creating new plugins, but also creating plugin archives and installing plugins.
-<img width="589" height="1069" alt="grafik" src="https://github.com/user-attachments/assets/15aa728d-ab22-4499-b15d-c59aec324d72" />
+<img width="589" height="1069" alt="grafik" src="https://github.com/user-attachments/assets/15aa728d-ab22-4499-b15d-c59aec324d72" /><br>
 To be able to create the Python plugin, the [plugin SDK](https://github.com/KIT-IAI/SDM_Plugin_SDK) is required. Simply copy the content of the current SDK version into the "ifcexplorer_python3" folder.
 
 ## Dependencies

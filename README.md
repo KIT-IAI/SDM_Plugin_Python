@@ -64,6 +64,17 @@ plugin.register("Get entity info of visible entities", "", ifcdb_query.query_vis
 |:---                         |:---                              |
 |select_entity(oid, selected) |Respond to selection notifications from the application |
 
+### Tools:
+
+#### Color coding tool: (planed)
+
+|Method                                 |Description                      |
+|:---                                   |:---                             |
+|add_entity(entity, color, value)       | |
+|set_color_range(startColor, endColor)  | |
+|process()                              | |
+|clear()                                | |
+
 ### Entity: Attributes
 
 |Attribute              |Description                    |Type     |
